@@ -61,7 +61,9 @@ atualize aqui.
   marca, a água sobe até a parte do que você tinha no mês que ainda está na conta (sobrou ÷ (veio + entrou), entre 0
   e 100%; até 2/12/2026 era sobrou ÷ entrou), com a barbatana na linha d'água e a etiqueta "N% do que tinha". Veio,
   Entrou, Saiu e Investiu ficam dentro do topo, sobre a água (não mais em três cartões). O saldo conta de zero até o
-  valor ao abrir.
+  valor ao abrir. **A água cheia para embaixo do texto**: ela é medida no espaço entre o fim do texto e o pé do topo
+  (76 px no 0%; no 100%, esse espaço menos o lugar da etiqueta), para nunca cobrir "Depois da fatura" (correção de
+  2/12/2026: com o saldo acumulando, todo começo de mês fica perto de 100%; antes era 1,1 px por ponto, fixo).
 
 ## Redesenho Liquid Glass (aprovado em 19/11/2026)
 

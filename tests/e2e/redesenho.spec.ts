@@ -1,4 +1,5 @@
-import { test, expect, entrar, semearLancamentos, type Page } from './fixtures';
+import { test, expect, entrar, semearCartao, semearLancamentos, type Page } from './fixtures';
+import { mesAtual, somarMeses } from '../../src/domain/datas';
 import type { Locator } from '@playwright/test';
 
 /** Valor calculado de uma propriedade CSS (com pseudo-elemento opcional). */
@@ -99,14 +100,49 @@ test.describe('redesenho: Início', () => {
     await expect(resumo.getByText('R$ 400,00')).toBeVisible(); // o saldo conta até o valor certo
     const etiqueta = page.getByText('40% do que tinha');
     await expect(etiqueta).toBeVisible();
-    // Água: 76 px de base + 1,1 px por ponto percentual.
-    const altura = await etiqueta.evaluate((el) => el.closest<HTMLElement>('[style*="--pct"]')!.getBoundingClientRect().height);
-    expect(altura).toBeCloseTo(76 + 40 * 1.1, 0);
+    // Água: 76 px de base + 40% do espaço que sobra embaixo do texto (o tanque menos a base e a etiqueta).
+    const { altura, tanque } = await etiqueta.evaluate((el) => {
+      const agua = el.closest<HTMLElement>('[style*="--pct"]')!;
+      return { altura: agua.getBoundingClientRect().height, tanque: agua.parentElement!.getBoundingClientRect().height };
+    });
+    expect(altura).toBeCloseTo(76 + 0.4 * (tanque - 128), 0);
     const topo = (await resumo.boundingBox())!;
     for (const nome of ['Entrou', 'Saiu', 'Investiu']) {
       const g = (await resumo.getByRole('group', { name: nome }).boundingBox())!;
       expect(g.y + g.height).toBeLessThanOrEqual(topo.y + topo.height);
     }
+  });
+
+  test('com a conta cheia, a água e a etiqueta ficam embaixo de "Depois da fatura", sem cobrir o texto', async ({ page, usuario }) => {
+    // Começo do mês: quase tudo o que veio ainda está na conta (foi o bug de 2/12/2026).
+    const passado = somarMeses(mesAtual(new Date()), -1);
+    const proximo = somarMeses(mesAtual(new Date()), 1);
+    await semearCartao(usuario, 'C6bank', 1, 10);
+    await semearLancamentos(usuario, [
+      { tipo: 'receita', valor: 378100, categoria: 'Salário', descricao: 'Salário', data: `${passado}-05T12:00:00-03:00` },
+      { tipo: 'receita', valor: 500000, categoria: 'Salário', descricao: 'Salário', data: `${proximo}-05T12:00:00-03:00` },
+      { valor: 217946, categoria: 'Lazer', descricao: 'Fone', credito: { cartao: 'C6bank', parcela: 1, parcelas: 1, competencia: proximo } },
+    ]);
+    await entrar(page, usuario);
+    await page.goto(`/?mes=${proximo}`);
+    const resumo = page.getByRole('region', { name: /^Resumo de / });
+    const depois = (await resumo.getByText(/Depois da fatura do C6bank/).boundingBox())!;
+    const etiqueta = page.getByText('100% do que tinha');
+    await expect(etiqueta).toBeVisible();
+    // Espera a água terminar de subir (as ondas correm para sempre e ficam de fora).
+    await etiqueta.evaluate((el) =>
+      Promise.all(
+        el
+          .closest<HTMLElement>('[style*="--pct"]')!
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    );
+    const caixa = (await etiqueta.boundingBox())!;
+    expect(caixa.y).toBeGreaterThanOrEqual(depois.y + depois.height);
+    const agua = await etiqueta.evaluate((el) => el.closest<HTMLElement>('[style*="--pct"]')!.getBoundingClientRect().top);
+    expect(agua).toBeGreaterThan(depois.y + depois.height);
   });
 
   test('sem nada entrar, a água fica no pé e não há etiqueta; a barra de categorias se desenha', async ({ page, usuario }) => {

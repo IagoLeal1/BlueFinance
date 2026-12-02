@@ -18,8 +18,9 @@ export function nivelDoMes(resumo: Pick<ResumoDoMes, 'sobrou' | 'entrou' | 'veio
 
 /**
  * Topo do Início (design-preview: .heroi): o degradê Abismo → Atum de ponta a ponta, com o título, o saldo
- * que conta ao abrir e o nível de água, que sobe até a parte do que entrou que ainda está na conta, com a
- * barbatana na linha d'água. Entrou, Saiu e Investiu ficam dentro do topo, sobre a água.
+ * que conta ao abrir e o nível de água, que sobe até a parte do que você tinha que ainda está na conta, com a
+ * barbatana na linha d'água. Veio, Entrou, Saiu e Investiu ficam dentro do topo, sobre a água. A água mora no
+ * "tanque" (do fim do texto ao pé do topo): cheia, para embaixo do texto, sem cobrir "Depois da fatura".
  */
 export function BalanceCard({
   resumo,
@@ -46,7 +47,7 @@ export function BalanceCard({
   return (
     <section
       aria-label={`Resumo de ${nomeMes}`}
-      className="relative -mx-4 -mt-[max(env(safe-area-inset-top),16px)] min-h-[calc(max(env(safe-area-inset-top),16px)+372px)] overflow-hidden rounded-b-xl bg-[linear-gradient(160deg,var(--hero)_10%,var(--hero-end))] px-5 pt-[calc(max(env(safe-area-inset-top),16px)+6px)] pb-[88px] text-on-hero lg:col-start-1 lg:row-span-3 lg:mx-0 lg:mt-0 lg:min-h-[420px] lg:self-stretch lg:rounded-[28px] lg:px-6 lg:pt-[26px]"
+      className="relative -mx-4 -mt-[max(env(safe-area-inset-top),16px)] flex min-h-[calc(max(env(safe-area-inset-top),16px)+372px)] flex-col overflow-hidden rounded-b-xl bg-[linear-gradient(160deg,var(--hero)_10%,var(--hero-end))] px-5 pt-[calc(max(env(safe-area-inset-top),16px)+6px)] text-on-hero lg:col-start-1 lg:row-span-3 lg:mx-0 lg:mt-0 lg:min-h-[420px] lg:self-stretch lg:rounded-[28px] lg:px-6 lg:pt-[26px]"
     >
       <div className="relative z-[2]">
         {topo}
@@ -73,19 +74,22 @@ export function BalanceCard({
           </p>
         )}
       </div>
-      <NivelAgua pct={pct} rotulo={tinha(resumo) > 0 ? `${pct}% do que tinha` : undefined} />
-      <div className="absolute inset-x-2 bottom-3 z-[2] grid grid-cols-4">
-        {stats.map(({ rotulo, valor, Icone }) => (
-          <div key={rotulo} role="group" aria-label={rotulo} className="min-w-0 px-2 not-first:border-l not-first:border-white/22">
-            <p aria-hidden className="flex items-center gap-[5px] text-[13px] leading-[18px] font-medium">
-              <Icone className="size-[15px]" aria-hidden />
-              {rotulo}
-            </p>
-            <p className="mt-0.5 font-valor text-[15px] leading-6 font-bold tracking-[-0.01em] whitespace-nowrap tabular-nums">
-              <Privado mascara="••••">{formatReais(valor)}</Privado>
-            </p>
-          </div>
-        ))}
+      {/* O tanque: do fim do texto até o pé do topo. A água cheia para embaixo do texto, com a etiqueta. */}
+      <div className="relative -mx-5 min-h-[176px] flex-1 lg:-mx-6">
+        <NivelAgua pct={pct} rotulo={tinha(resumo) > 0 ? `${pct}% do que tinha` : undefined} />
+        <div className="absolute inset-x-2 bottom-3 z-[2] grid grid-cols-4">
+          {stats.map(({ rotulo, valor, Icone }) => (
+            <div key={rotulo} role="group" aria-label={rotulo} className="min-w-0 px-2 not-first:border-l not-first:border-white/22">
+              <p aria-hidden className="flex items-center gap-[5px] text-[13px] leading-[18px] font-medium">
+                <Icone className="size-[15px]" aria-hidden />
+                {rotulo}
+              </p>
+              <p className="mt-0.5 font-valor text-[15px] leading-6 font-bold tracking-[-0.01em] whitespace-nowrap tabular-nums">
+                <Privado mascara="••••">{formatReais(valor)}</Privado>
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

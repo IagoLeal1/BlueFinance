@@ -205,7 +205,8 @@ td:first-child { font-weight: 600; white-space: nowrap; }
 .heroi .depois { position: relative; z-index: 2; margin-top: 6px; font-size: 14px; line-height: 19px; font-weight: 500; color: #fff; }
 .heroi .depois b { font-family: var(--font-valor); font-weight: 600; color: #fff; }
 
-.agua { position: absolute; left: 0; right: 0; bottom: 0; height: calc(76px + var(--pct, 46) * 1.1px); transform: translateY(110%);
+/* Cheia (100%), a água para embaixo de "Depois da fatura", com lugar para a etiqueta: no app ela é medida no tanque (do fim do texto ao pé do topo). */
+.agua { position: absolute; left: 0; right: 0; bottom: 0; height: calc(76px + var(--pct, 46) * .68px); transform: translateY(110%);
   transition: transform 1100ms var(--mola-viva), height var(--t-viva) var(--mola-viva); z-index: 1; }
 .ligado .agua { transform: translateY(0); }
 .agua::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(60,207,198,.20), rgba(60,207,198,.03)); }
