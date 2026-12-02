@@ -11,10 +11,9 @@ import { TransactionRow } from '@/components/app/transaction-row';
 import { diaDe, mesAtual, mesDaUrl, nomeDoMes, opcoesDeMes, rotuloDoDia, tituloDoMes } from '@/domain/datas';
 import { MesPicker } from '@/components/app/mes-picker';
 import { TopoFlutuante } from '@/components/app/topo-flutuante';
-import { summarizeMonth } from '@/domain/summary';
 import { listarCartoes, resumoDosCartoes } from '@/server/cartoes';
 import { ordemDasCategorias } from '@/server/categorias';
-import { completarAssinaturas, lancamentosDoCaixa, ultimoMesComParcelas } from '@/server/lancamentos';
+import { completarAssinaturas, contaDoMes, ultimoMesComParcelas } from '@/server/lancamentos';
 import { vrDoUsuario } from '@/server/vr';
 
 export default function Inicio({ searchParams }: PageProps<'/'>) {
@@ -31,8 +30,8 @@ async function ResumoDoMes({ searchParams }: { searchParams: PageProps<'/'>['sea
   const mes = mesDaUrl((await searchParams).mes, agora);
   const nome = nomeDoMes(mes);
   await completarAssinaturas(agora);
-  const [caixa, ordem, ultimaParcela, cartoes, vr] = await Promise.all([
-    lancamentosDoCaixa(mes),
+  const [{ caixa, resumo }, ordem, ultimaParcela, cartoes, vr] = await Promise.all([
+    contaDoMes(mes, agora),
     ordemDasCategorias(),
     ultimoMesComParcelas(mesAtual(agora)),
     listarCartoes(),
@@ -40,7 +39,6 @@ async function ResumoDoMes({ searchParams }: { searchParams: PageProps<'/'>['sea
   ]);
   // A fatura sai da conta no vencimento: até lá fica "a pagar", fora do Saiu e do Sobrou.
   const hoje = diaDe(agora);
-  const resumo = summarizeMonth(caixa, mes, hoje);
   const lancamentos = caixa.filter((l) => l.mes === mes);
   const aPagar = new Map<string, number>();
   for (const l of caixa) {
@@ -73,6 +71,7 @@ async function ResumoDoMes({ searchParams }: { searchParams: PageProps<'/'>['sea
           resumo={resumo}
           nomeMes={nome}
           depois={depois}
+          acertavel={mes === mesAtual(agora)}
           topo={<h1 className="pr-[150px] text-[34px] leading-[41px] font-bold tracking-[-0.02em] lg:pr-0 lg:text-[22px] lg:leading-7">{tituloDoMes(mes, agora)}</h1>}
         />
         {noMesAtual && vr && <CartaoVr vr={vr} />}

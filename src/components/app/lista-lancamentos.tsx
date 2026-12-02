@@ -9,6 +9,7 @@ import type { Cartao } from '@/server/cartoes';
 import type { ApplePayAConfirmar } from '@/server/apple-pay';
 import type { ParaConferir as ItemDoBanco } from '@/server/banco';
 import type { LancamentoListado } from '@/server/lancamentos';
+import { LinhaAcertoSaldo, LinhaVeio } from './acerto-saldo';
 import { MarCalmo } from './mar-calmo';
 import { Segmented } from './segmented';
 import { LinhaDepositoVr } from './deposito-vr';
@@ -54,6 +55,8 @@ export interface DiaDeLancamentos {
   rotulo: string;
   lancamentos: LancamentoListado[];
   faturas: PagamentoFatura[];
+  /** No primeiro dia do mês: o que sobrou na conta no mês anterior (só referência). */
+  veio?: { mes: string; valor: number };
 }
 
 /** Compras no crédito de um cartão que caem na fatura do mês. */
@@ -103,6 +106,7 @@ export function ListaLancamentos({
   cartoes,
   vr = null,
   diasVr = [],
+  conta = null,
   mes,
   gastos = [],
   categoriaInicial = null,
@@ -117,6 +121,8 @@ export function ListaLancamentos({
   cartoes: Cartao[];
   vr?: ResumoVr | null;
   diasVr?: DiaDeLancamentos[];
+  /** Saldo da conta no topo do Débito: "Na conta agora" ou "Na conta no fim de novembro". */
+  conta?: { rotulo: string; saldo: number } | null;
   /** Mês da tela ("2026-11"). */
   mes: string;
   /** Gastos que contam no mês (o mesmo critério de "Gastos por categoria"), para o filtro por categoria. */
@@ -151,7 +157,7 @@ export function ListaLancamentos({
   const daCategoria = (l: LancamentoListado) => l.tipo === 'despesa' && l.origem !== 'acerto' && l.categoria === categoria;
   const soDaCategoria = (lista: DiaDeLancamentos[]) =>
     categoria
-      ? lista.map((d) => ({ ...d, faturas: [], lancamentos: d.lancamentos.filter(daCategoria) })).filter((d) => d.lancamentos.length > 0)
+      ? lista.map((d) => ({ ...d, faturas: [], veio: undefined, lancamentos: d.lancamentos.filter(daCategoria) })).filter((d) => d.lancamentos.length > 0)
       : lista;
   const diasVisiveis = soDaCategoria(dias);
   const diasVrVisiveis = soDaCategoria(diasVr);
@@ -201,6 +207,14 @@ export function ListaLancamentos({
             Próximo depósito
             <br />
             <span className="font-valor tabular-nums">{formatBRL(vr.valorMensal)}</span> · {diaCurto(`${vr.proximo}T12:00:00-03:00`)}
+          </p>
+        </section>
+      )}
+      {!categoria && noDebito && conta && (
+        <section aria-label={conta.rotulo} className="flex items-center justify-between gap-3 cartao p-4">
+          <p className="text-[13px] leading-[18px] text-muted-foreground">{conta.rotulo}</p>
+          <p className={`text-[22px] leading-7 font-bold font-valor tabular-nums whitespace-nowrap ${conta.saldo < 0 ? 'text-negative' : ''}`}>
+            <Privado>{formatBRL(conta.saldo)}</Privado>
           </p>
         </section>
       )}
@@ -263,9 +277,14 @@ export function ListaLancamentos({
                 {d.faturas.map((f) => (
                   <LinhaPagamentoFatura key={f.id} f={f} aPagar={false} />
                 ))}
-                {d.lancamentos.map((l) => (
-                  <LinhaEditavel key={l.id} l={l} categorias={categorias} cartoes={cartoes} temVr={comVr} />
-                ))}
+                {d.lancamentos.map((l) =>
+                  l.origem === 'acerto' ? (
+                    <LinhaAcertoSaldo key={l.id} l={l} />
+                  ) : (
+                    <LinhaEditavel key={l.id} l={l} categorias={categorias} cartoes={cartoes} temVr={comVr} />
+                  ),
+                )}
+                {d.veio && <LinhaVeio mes={d.veio.mes} valor={d.veio.valor} />}
               </ul>
             </section>
           ))}

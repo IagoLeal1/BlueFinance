@@ -3,7 +3,9 @@
 import { refresh } from 'next/cache';
 import { randomUUID } from 'node:crypto';
 import { ehLugar, escolherCartao, linhasDoLancamento } from '@/domain/banco';
+import { mesAtual } from '@/domain/datas';
 import { supabaseServidor } from '@/lib/supabase/server';
+import { contaDoMes } from '@/server/lancamentos';
 
 export interface EstadoDoBanco {
   ok?: boolean;
@@ -136,6 +138,40 @@ export async function acertarDepositoVr(_anterior: EstadoDoBanco, form: FormData
     .eq('origem', 'vr')
     .select('id');
   if (error || !data?.length) return { erro: 'Não foi possível salvar. Tente de novo.' };
+  refresh();
+  return { ok: true };
+}
+
+/**
+ * "Saldo na conta" (tocar no saldo do Início): o saldo de hoje que o banco mostra. A diferença para o saldo que o
+ * app calculou vira um "Acerto do saldo" (origem "acerto", fora de Entrou, Saiu e das categorias). Sem mexer no
+ * valor que o app mostrava, não há acerto.
+ */
+export async function acertarSaldoDaConta(_anterior: EstadoDoBanco, form: FormData): Promise<EstadoDoBanco> {
+  const saldo = Number(form.get('saldo'));
+  const mostrado = Number(form.get('saldo_mostrado'));
+  if (!Number.isSafeInteger(saldo)) return { erro: 'Digite o saldo de hoje.' };
+  if (Number.isSafeInteger(mostrado) && saldo === mostrado) return { ok: true };
+  const supabase = await supabaseServidor();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (!userId) return { erro: 'Sua sessão expirou. Entre de novo.' };
+
+  const agora = new Date();
+  const { resumo } = await contaDoMes(mesAtual(agora), agora);
+  const diferenca = saldo - resumo.sobrou;
+  if (diferenca !== 0) {
+    const { error } = await supabase.from('lancamentos').insert({
+      user_id: userId,
+      tipo: diferenca > 0 ? 'receita' : 'despesa',
+      valor: Math.abs(diferenca),
+      descricao: 'Acerto do saldo',
+      data: agora.toISOString(),
+      forma_pagamento: 'debito',
+      origem: 'acerto',
+    });
+    if (error) return { erro: 'Não foi possível salvar o saldo. Tente de novo.' };
+  }
   refresh();
   return { ok: true };
 }

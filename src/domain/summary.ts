@@ -23,9 +23,14 @@ export interface Lancamento {
 }
 
 export interface ResumoDoMes {
+  /** O que sobrou na conta no fim do mês anterior (o saldo acumula de mês a mês). */
+  veio: Centavos;
   entrou: Centavos;
   saiu: Centavos;
   investiu: Centavos;
+  /** Acertos do saldo da conta no mês (positivo ou negativo): mudam o saldo, fora de Entrou e Saiu. */
+  acertos: Centavos;
+  /** Saldo da conta: o que veio + entrou − saiu − investiu + acertos. */
   sobrou: Centavos;
   /** Faturas do mês que ainda não venceram: não entram no "Saiu" nem no "Sobrou". */
   aPagar: Centavos;
@@ -51,34 +56,59 @@ export function mesDe(data: string): string {
   return anoMes.format(new Date(data)).slice(0, 7);
 }
 
+/** Mês em que o lançamento passa na conta: o do vencimento da fatura, senão o de competência ou o da data. */
+const mesDoCaixa = (l: Lancamento) => (l.pagoEm ? l.pagoEm.slice(0, 7) : (l.mes ?? mesDe(l.data)));
+
 /**
  * O lançamento conta em `mes`? Pelo dia em que o dinheiro sai (`pagoEm`, a fatura no vencimento); senão, pelo
  * mês de competência ou o da data. É o mesmo critério do resumo e de "Gastos por categoria".
  */
 export function noMes(l: Lancamento, mes: string): boolean {
-  return (l.pagoEm ? l.pagoEm.slice(0, 7) : (l.mes ?? mesDe(l.data))) === mes;
+  return mesDoCaixa(l) === mes;
 }
 
-/** Gasto de alguma categoria: despesa que não é acerto do saldo do VR. Pago com VR também conta. */
+/** Gasto de alguma categoria: despesa que não é acerto de saldo (da conta ou do VR). Pago com VR também conta. */
 const ehGasto = (l: Lancamento) => l.tipo === 'despesa' && l.origem !== 'acerto';
 
+/** Quanto o lançamento põe (+) ou tira (−) da conta. */
+const naConta = (l: Lancamento) => (l.tipo === 'receita' ? l.valor : -l.valor);
+
 /**
- * Totais de um mês ("2026-11") pelo que passa na conta: o que entrou, saiu, foi investido e quanto sobrou.
- * A fatura do cartão sai no vencimento (`pagoEm`): conta no mês dele e, até `hoje` chegar lá, fica em
- * `aPagar`. O VR fica de fora (tem saldo próprio). "Gastos por categoria" conta as compras da fatura do mês,
- * pagas ou não, e os gastos pagos com VR.
+ * O que sobrou na conta antes de `mes` ("2026-12"): tudo o que passou na conta nos meses anteriores, acertos
+ * incluídos. O VR fica de fora (tem saldo próprio); a fatura conta no mês do vencimento.
  */
-export function summarizeMonth(lancamentos: Lancamento[], mes: string, hoje?: string): ResumoDoMes {
+export function saldoAntesDe(lancamentos: Lancamento[], mes: string): Centavos {
+  return lancamentos.filter((l) => l.forma !== 'vr' && mesDoCaixa(l) < mes).reduce((t, l) => t + naConta(l), 0);
+}
+
+/**
+ * Totais de um mês ("2026-11") pelo que passa na conta: o que entrou, saiu, foi investido e o saldo, que parte do
+ * que `veio` do mês anterior. A fatura do cartão sai no vencimento (`pagoEm`): conta no mês dele e, até `hoje`
+ * chegar lá, fica em `aPagar`. O acerto do saldo muda o saldo e fica fora de Entrou e Saiu. O VR fica de fora
+ * (tem saldo próprio). "Gastos por categoria" conta as compras da fatura do mês, pagas ou não, e os gastos pagos
+ * com VR.
+ */
+export function summarizeMonth(lancamentos: Lancamento[], mes: string, hoje?: string, veio: Centavos = 0): ResumoDoMes {
   const doMes = lancamentos.filter((l) => noMes(l, mes));
   const daConta = doMes.filter((l) => l.forma !== 'vr');
   const pendente = (l: Lancamento) => !!hoje && !!l.pagoEm && l.pagoEm > hoje;
   const soma = (tipo: TipoLancamento, filtro: (l: Lancamento) => boolean = () => true) =>
-    daConta.filter((l) => l.tipo === tipo && filtro(l)).reduce((t, l) => t + l.valor, 0);
+    daConta.filter((l) => l.tipo === tipo && l.origem !== 'acerto' && filtro(l)).reduce((t, l) => t + l.valor, 0);
   const entrou = soma('receita');
   const saiu = soma('despesa', (l) => !pendente(l));
   const aPagar = soma('despesa', pendente);
   const investiu = soma('investimento');
-  return { entrou, saiu, investiu, sobrou: entrou - saiu - investiu, aPagar, porCategoria: gastosPorCategoria(doMes.filter(ehGasto)) };
+  const acertos = daConta.filter((l) => l.origem === 'acerto').reduce((t, l) => t + naConta(l), 0);
+  return {
+    veio,
+    entrou,
+    saiu,
+    investiu,
+    acertos,
+    sobrou: veio + entrou - saiu - investiu + acertos,
+    aPagar,
+    porCategoria: gastosPorCategoria(doMes.filter(ehGasto)),
+  };
 }
 
 function gastosPorCategoria(gastos: Lancamento[]): GastoPorCategoria[] {

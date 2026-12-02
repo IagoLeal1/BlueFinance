@@ -21,8 +21,10 @@ test.describe('extrato: débito e crédito', () => {
     await page.goto(`/?mes=${proximo}`);
     const resumo = page.getByRole('region', { name: /^Resumo de / });
     await expect(resumo.getByRole('group', { name: 'Saiu' })).toContainText('R$ 0');
-    await expect(resumo).toContainText('R$ 5.000,00');
-    await expect(resumo).toContainText('Depois da fatura do Nubank (dia 10): R$ 3.765,44');
+    // O saldo acumula: os R$ 4.000,00 que sobraram no mês passado vêm junto (pedido do dono em 2/12/2026).
+    await expect(resumo.getByRole('group', { name: 'Veio' })).toContainText('R$ 4.000');
+    await expect(resumo).toContainText('R$ 9.000,00');
+    await expect(resumo).toContainText('Depois da fatura do Nubank (dia 10): R$ 7.765,44');
 
     await page.goto(`/?mes=${passado}`);
     await expect(resumo.getByRole('group', { name: 'Saiu' })).toContainText('R$ 1.000');

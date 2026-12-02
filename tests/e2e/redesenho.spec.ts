@@ -89,7 +89,7 @@ test.describe('redesenho: barra de abas e topo', () => {
 });
 
 test.describe('redesenho: Início', () => {
-  test('o topo mostra o nível de água (sobrou ÷ entrou) e Entrou, Saiu e Investiu sobre a água', async ({ page, usuario }) => {
+  test('o topo mostra o nível de água (sobrou ÷ o que tinha) e Entrou, Saiu e Investiu sobre a água', async ({ page, usuario }) => {
     await semearLancamentos(usuario, [
       { tipo: 'receita', valor: 100000, categoria: 'Salário', descricao: 'Salário' },
       { valor: 60000, categoria: 'Mercado', descricao: 'Feira' },
@@ -97,7 +97,7 @@ test.describe('redesenho: Início', () => {
     await entrar(page, usuario);
     const resumo = page.getByRole('region', { name: /^Resumo de / });
     await expect(resumo.getByText('R$ 400,00')).toBeVisible(); // o saldo conta até o valor certo
-    const etiqueta = page.getByText('40% do que entrou');
+    const etiqueta = page.getByText('40% do que tinha');
     await expect(etiqueta).toBeVisible();
     // Água: 76 px de base + 1,1 px por ponto percentual.
     const altura = await etiqueta.evaluate((el) => el.closest<HTMLElement>('[style*="--pct"]')!.getBoundingClientRect().height);
@@ -112,7 +112,7 @@ test.describe('redesenho: Início', () => {
   test('sem nada entrar, a água fica no pé e não há etiqueta; a barra de categorias se desenha', async ({ page, usuario }) => {
     await semearLancamentos(usuario, [{ valor: 3290, categoria: 'Mercado', descricao: 'Feira' }]);
     await entrar(page, usuario);
-    await expect(page.getByText(/do que entrou/)).toHaveCount(0);
+    await expect(page.getByText(/do que tinha/)).toHaveCount(0);
     const segmento = page.getByRole('region', { name: 'Gastos por categoria' }).getByRole('img').locator('span').first();
     expect(await css(segmento, 'animation-name')).toBe('desenha');
   });

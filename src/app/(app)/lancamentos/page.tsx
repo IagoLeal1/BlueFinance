@@ -13,7 +13,7 @@ import { applePayAConfirmar } from '@/server/apple-pay';
 import { buscarSeAntigo, paraConferir } from '@/server/banco';
 import { listarCartoes } from '@/server/cartoes';
 import { categoriasDoUsuario } from '@/server/categorias';
-import { completarAssinaturas, lancamentosDoCaixa, ultimoMesComParcelas } from '@/server/lancamentos';
+import { completarAssinaturas, contaDoMes, ultimoMesComParcelas } from '@/server/lancamentos';
 import { vrDoUsuario } from '@/server/vr';
 import { supabaseServidor } from '@/lib/supabase/server';
 
@@ -35,8 +35,8 @@ async function ListaDoMes({ searchParams }: { searchParams: PageProps<'/lancamen
   const extrato = params.ver === 'credito' ? 'credito' : params.ver === 'vr' ? 'vr' : 'debito';
   const categoria = typeof params.categoria === 'string' ? params.categoria : null;
   await completarAssinaturas(agora);
-  const [caixa, categorias, ultimaParcela, cartoes, vr, doBanco, applePay, claims] = await Promise.all([
-    lancamentosDoCaixa(mes),
+  const [{ caixa, resumo }, categorias, ultimaParcela, cartoes, vr, doBanco, applePay, claims] = await Promise.all([
+    contaDoMes(mes, agora),
     categoriasDoUsuario(),
     ultimoMesComParcelas(mesAtual(agora)),
     listarCartoes(),
@@ -54,7 +54,7 @@ async function ListaDoMes({ searchParams }: { searchParams: PageProps<'/lancamen
   const hoje = diaDe(agora);
   const faturas = new Map<string, Fatura>();
   const pagamentos = new Map<string, PagamentoFatura>();
-  const itens: { dia: string; rotulo: string; l?: (typeof caixa)[number]; f?: PagamentoFatura }[] = [];
+  const itens: { dia: string; rotulo: string; l?: (typeof caixa)[number]; f?: PagamentoFatura; veio?: { mes: string; valor: number } }[] = [];
   // VR: um extrato à parte, com o saldo dele (depósitos, acertos e os gastos pagos com VR).
   const itensVr: typeof itens = [];
   for (const l of caixa) {
@@ -85,6 +85,11 @@ async function ListaDoMes({ searchParams }: { searchParams: PageProps<'/lancamen
     }
     (l.forma === 'vr' ? itensVr : itens).push({ dia: diaDe(l.data), rotulo: rotuloDoDia(l.data, agora), l });
   }
+  // A conta acumula de mês a mês: o primeiro dia mostra o que veio do mês anterior (só referência).
+  if (resumo.veio !== 0) {
+    const primeiro = `${mes}-01`;
+    itens.push({ dia: primeiro, rotulo: rotuloDoDia(`${primeiro}T00:00:00-03:00`, agora), veio: { mes: somarMeses(mes, -1), valor: resumo.veio } });
+  }
   const aPagar = [...pagamentos.values()].filter((f) => f.vence > hoje).sort((a, b) => a.vence.localeCompare(b.vence));
   for (const f of pagamentos.values()) {
     if (f.vence <= hoje) itens.push({ dia: f.vence, rotulo: rotuloDoDia(`${f.vence}T12:00:00-03:00`, agora), f });
@@ -96,6 +101,7 @@ async function ListaDoMes({ searchParams }: { searchParams: PageProps<'/lancamen
       if (!d || d.rotulo !== item.rotulo) dias.push((d = { rotulo: item.rotulo, lancamentos: [], faturas: [] }));
       if (item.l) d.lancamentos.push(item.l);
       if (item.f) d.faturas.push(item.f);
+      if (item.veio) d.veio = item.veio;
     }
     return dias;
   };
@@ -130,6 +136,11 @@ async function ListaDoMes({ searchParams }: { searchParams: PageProps<'/lancamen
         cartoes={cartoes}
         vr={vr && { saldo: vr.saldo, valorMensal: vr.valorMensal, proximo: vr.proximo }}
         diasVr={porDia(itensVr)}
+        conta={
+          mes > mesAtual(agora)
+            ? null
+            : { rotulo: mes === mesAtual(agora) ? 'Na conta agora' : `Na conta no fim de ${nomeDoMes(mes)}`, saldo: resumo.sobrou }
+        }
         mes={mes}
         gastos={caixa.filter((l) => l.tipo === 'despesa' && l.origem !== 'acerto' && noMes(l, mes))}
         categoriaInicial={categoria}

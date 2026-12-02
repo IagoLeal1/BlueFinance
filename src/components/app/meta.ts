@@ -9,7 +9,7 @@ const FORMA = { debito: 'Débito', pix: 'Pix', credito: 'Crédito', vr: 'VR' } a
  */
 export function metaDe(l: LancamentoListado): string {
   if (l.origem === 'vr') return `VR · todo dia ${Number(diaDe(l.data).slice(8))}`;
-  if (l.origem === 'acerto') return 'VR · saldo informado';
+  if (l.origem === 'acerto') return l.forma === 'vr' ? 'VR · saldo informado' : 'Fora de Entrou e Saiu';
   const partes = [l.categoria];
   if (l.recorrente) {
     partes.push('todo mês');

@@ -1,10 +1,9 @@
-import { diaDe, mesAtual } from '@/domain/datas';
+import { mesAtual } from '@/domain/datas';
 import { vencimentoDaFatura } from '@/domain/parcelas';
-import { summarizeMonth } from '@/domain/summary';
 import { bearer } from '@/server/auth';
 import { listarCartoes, resumoDosCartoes } from '@/server/cartoes';
 import { erro } from '@/server/http';
-import { lancamentosDoCaixa } from '@/server/lancamentos';
+import { contaDoMes } from '@/server/lancamentos';
 import { usuarioDoToken } from '@/server/tokens';
 import { vrPeloAtalho } from '@/server/vr';
 
@@ -18,8 +17,8 @@ export async function GET(request: Request) {
 
   const agora = new Date();
   const mes = mesAtual(agora);
-  const [caixa, cartoes, vr] = await Promise.all([lancamentosDoCaixa(mes, userId), listarCartoes(userId), vrPeloAtalho(userId, agora)]);
-  const { entrou, saiu, investiu, sobrou, aPagar } = summarizeMonth(caixa, mes, diaDe(agora));
+  const [{ resumo }, cartoes, vr] = await Promise.all([contaDoMes(mes, agora, userId), listarCartoes(userId), vrPeloAtalho(userId, agora)]);
+  const { entrou, saiu, investiu, sobrou, aPagar } = resumo;
   const { cartoes: resumos } = await resumoDosCartoes(cartoes, agora, userId);
   const faturas = resumos.map(({ cartao, aberta, fechada }) =>
     fechada

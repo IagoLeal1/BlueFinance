@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gastosDaCategoria, noMes, summarizeMonth, type Lancamento } from '../../src/domain/summary';
+import { gastosDaCategoria, noMes, saldoAntesDe, summarizeMonth, type Lancamento } from '../../src/domain/summary';
 
 const l = (tipo: Lancamento['tipo'], valor: number, categoria: string, data: string): Lancamento => ({ tipo, valor, categoria, data });
 
@@ -126,6 +126,49 @@ test.describe('resumo do mês', () => {
       { categoria: 'Mercado', total: 30000, percentual: 75 },
       { categoria: 'Alimentação', total: 10000, percentual: 25 },
     ]);
+  });
+});
+
+test.describe('saldo da conta que acumula (pedido do dono em 2/12/2026)', () => {
+  const novembro: Lancamento[] = [
+    l('receita', 500000, 'Salário', '2026-11-05T09:00:00-03:00'),
+    l('despesa', 120000, 'Moradia', '2026-11-06T09:00:00-03:00'),
+    l('investimento', 30000, 'CDB', '2026-11-07T09:00:00-03:00'),
+    // VR tem saldo próprio: não passa para a conta.
+    { ...l('receita', 88000, 'VR', '2026-11-30T09:00:00-03:00'), forma: 'vr', origem: 'vr' },
+    // Compra no crédito de novembro que vence em dezembro: sai da conta em dezembro, não antes.
+    { ...l('despesa', 20000, 'Lazer', '2026-11-20T09:00:00-03:00'), forma: 'credito', mes: '2026-12', pagoEm: '2026-12-11' },
+  ];
+
+  test('o que sobrou nos meses anteriores vem para o mês', () => {
+    expect(saldoAntesDe(novembro, '2026-12')).toBe(350000);
+    expect(saldoAntesDe(novembro, '2026-11')).toBe(0);
+    expect(saldoAntesDe(novembro, '2027-01')).toBe(330000);
+  });
+
+  test('sobrou = o que veio + entrou − saiu − investiu; Entrou e Saiu continuam só do mês', () => {
+    const dezembro = [...novembro, l('despesa', 13999, 'Mercado', '2026-12-01T09:00:00-03:00')];
+    const r = summarizeMonth(dezembro, '2026-12', '2026-12-02', saldoAntesDe(dezembro, '2026-12'));
+    expect(r.veio).toBe(350000);
+    expect(r.entrou).toBe(0);
+    expect(r.saiu).toBe(13999);
+    expect(r.aPagar).toBe(20000);
+    expect(r.sobrou).toBe(336001);
+  });
+
+  test('o acerto do saldo da conta muda o saldo, mas fica fora de Entrou, Saiu e das categorias', () => {
+    const acertos: Lancamento[] = [
+      { ...l('receita', 125000, 'Sem categoria', '2026-12-02T09:00:00-03:00'), origem: 'acerto' },
+      { ...l('despesa', 5000, 'Sem categoria', '2026-12-02T10:00:00-03:00'), forma: 'debito', origem: 'acerto' },
+    ];
+    const r = summarizeMonth(acertos, '2026-12', '2026-12-02', 350000);
+    expect(r.entrou).toBe(0);
+    expect(r.saiu).toBe(0);
+    expect(r.acertos).toBe(120000);
+    expect(r.sobrou).toBe(470000);
+    expect(r.porCategoria).toEqual([]);
+    // E passa para o mês seguinte.
+    expect(saldoAntesDe(acertos, '2027-01')).toBe(120000);
   });
 });
 

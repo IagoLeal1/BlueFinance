@@ -1,8 +1,8 @@
 import 'server-only';
 import type { TipoLancamento } from '@/domain/money';
-import { somarMeses } from '@/domain/datas';
+import { diaDe, somarMeses } from '@/domain/datas';
 import { MESES_DE_ASSINATURA, vencimentoDaFatura, vencimentoPadrao } from '@/domain/parcelas';
-import { mesDe, type FormaPagamento, type Lancamento } from '@/domain/summary';
+import { mesDe, saldoAntesDe, summarizeMonth, type FormaPagamento, type Lancamento, type ResumoDoMes } from '@/domain/summary';
 import { supabaseServidor } from '@/lib/supabase/server';
 import { clienteDe } from './acesso';
 
@@ -75,9 +75,9 @@ async function buscar(meses: string[], dono?: string): Promise<LancamentoListado
     data: l.data,
     mes: l.competencia,
     descricao: l.descricao,
-    categoria: l.categorias?.nome ?? l.investimentos?.nome ?? (l.forma_pagamento === 'vr' ? 'VR' : 'Sem categoria'),
+    categoria: l.categorias?.nome ?? l.investimentos?.nome ?? (l.forma_pagamento === 'vr' ? 'VR' : l.origem === 'acerto' ? 'Acerto' : 'Sem categoria'),
     origem: (ORIGENS as readonly string[]).includes(l.origem) ? (l.origem as LancamentoListado['origem']) : 'app',
-    icone: l.categorias?.icone ?? (l.tipo === 'investimento' ? 'piggy-bank' : l.forma_pagamento === 'vr' ? 'wallet-cards' : 'circle'),
+    icone: l.categorias?.icone ?? (l.tipo === 'investimento' ? 'piggy-bank' : l.forma_pagamento === 'vr' ? 'wallet-cards' : l.origem === 'acerto' ? 'landmark' : 'circle'),
     ordemCategoria: l.categorias?.ordem ?? null,
     forma: (l.forma_pagamento as FormaPagamento | null) ?? null,
     cartao: l.cartoes
@@ -101,6 +101,45 @@ async function buscar(meses: string[], dono?: string): Promise<LancamentoListado
     conferido: l.transacoes_banco.length > 0,
     aConfirmar: l.a_confirmar,
   }));
+}
+
+/**
+ * O que sobrou na conta antes de `mes`: soma tudo o que passou na conta nos meses anteriores (o saldo acumula de mês
+ * a mês, pedido do dono em 2/12/2026). Busca só as colunas da conta, de 1000 em 1000 (o limite do Supabase).
+ */
+export async function saldoAntesDoMes(mes: string, dono?: string): Promise<number> {
+  const supabase = await clienteDe(dono);
+  const linhas: Lancamento[] = [];
+  for (let de = 0; ; de += 1000) {
+    let consulta = supabase.from('lancamentos').select('tipo, valor, data, competencia, forma_pagamento, origem, cartoes(dia_fechamento, dia_vencimento)');
+    if (dono) consulta = consulta.eq('user_id', dono);
+    const { data, error } = await consulta.lt('competencia', mes).order('id').range(de, de + 999);
+    if (error) throw error;
+    for (const l of data) {
+      const forma = (l.forma_pagamento as FormaPagamento | null) ?? null;
+      linhas.push({
+        tipo: l.tipo as TipoLancamento,
+        valor: l.valor,
+        categoria: '',
+        data: l.data,
+        mes: l.competencia,
+        forma,
+        origem: l.origem === 'acerto' ? 'acerto' : undefined,
+        pagoEm:
+          forma === 'credito' && l.cartoes
+            ? vencimentoDaFatura(l.competencia, l.cartoes.dia_fechamento, l.cartoes.dia_vencimento ?? vencimentoPadrao(l.cartoes.dia_fechamento))
+            : undefined,
+      });
+    }
+    if (data.length < 1000) break;
+  }
+  return saldoAntesDe(linhas, mes);
+}
+
+/** A conta no mês: os lançamentos do caixa e o resumo, com o saldo que veio dos meses anteriores. */
+export async function contaDoMes(mes: string, agora: Date, dono?: string): Promise<{ caixa: LancamentoListado[]; resumo: ResumoDoMes }> {
+  const [caixa, veio] = await Promise.all([lancamentosDoCaixa(mes, dono), saldoAntesDoMes(mes, dono)]);
+  return { caixa, resumo: summarizeMonth(caixa, mes, diaDe(agora), veio) };
 }
 
 /** Último mês com parcela no crédito depois de `mes` (para o seletor de mês mostrar os meses à frente). */

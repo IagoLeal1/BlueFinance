@@ -36,4 +36,6 @@ if (src / "design-system.html").exists():
     (raiz / "design-system.html").write_text(pagina("BlueFin, Design System", ler("design-system.html"), ["bluefin.js", "design-system.js"]))
 if (src / "index.html").exists():
     (raiz / "index.html").write_text(pagina("BlueFin, prévia de design", ler("index.html"), ["bluefin.js"]))
+if (src / "saldo.html").exists():
+    (raiz / "saldo.html").write_text(pagina("BlueFin, saldo que acumula", ler("saldo.html"), ["bluefin.js", "saldo.js"]))
 print("ok")

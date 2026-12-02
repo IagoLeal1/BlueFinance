@@ -58,9 +58,10 @@ atualize aqui.
   sistema (`-apple-system, …`, utilitário `font-sans`) e valores em dinheiro em SF Pro Rounded (`ui-rounded`,
   utilitário `font-valor`). Nada de fonte baixada. O dono usa o **tema escuro**; os dois temas existem e são validados.
 - **O topo do Início é um nível de água** (redesenho de 19/11/2026; antes era a onda recortada): sobre o degradê da
-  marca, a água sobe até a parte do que entrou que ainda está na conta (sobrou ÷ entrou, entre 0 e 100%), com a
-  barbatana na linha d'água e a etiqueta "N% do que entrou". Entrou, Saiu e Investiu ficam dentro do topo, sobre a
-  água (não mais em três cartões). O saldo conta de zero até o valor ao abrir.
+  marca, a água sobe até a parte do que você tinha no mês que ainda está na conta (sobrou ÷ (veio + entrou), entre 0
+  e 100%; até 2/12/2026 era sobrou ÷ entrou), com a barbatana na linha d'água e a etiqueta "N% do que tinha". Veio,
+  Entrou, Saiu e Investiu ficam dentro do topo, sobre a água (não mais em três cartões). O saldo conta de zero até o
+  valor ao abrir.
 
 ## Redesenho Liquid Glass (aprovado em 19/11/2026)
 
@@ -126,6 +127,22 @@ Referência visual e de movimento: `design-preview/prototipo.html` e `design-pre
 - **"Todo mês" (assinatura) no crédito:** o mesmo valor em toda fatura, lançado 24 meses à frente e
   completado sozinho. Mudar o valor vale da fatura aberta em diante; parar apaga as faturas depois da
   aberta.
+
+## Saldo da conta (pedido do dono em 2/12/2026)
+
+Na virada para dezembro o "Sobrou na conta" voltou a zero: ele só somava o mês. Tela em `design-preview/saldo.html`.
+
+- **O saldo acumula de mês a mês**, como o VR: Sobrou = o que veio do mês anterior + Entrou − Saiu − Investiu +
+  acertos. Entrou, Saiu e Investiu continuam sendo só do mês; "Veio" é o primeiro número do rodapé do topo. Num mês
+  passado, o Início mostra o saldo do fim dele. A fatura conta no mês do vencimento, como antes; o VR fica de fora.
+- **"Saldo na conta":** tocar no saldo do Início (só no mês atual) abre a folha para digitar o que o banco mostra
+  hoje. A diferença para a conta do app vira um "Acerto do saldo" (origem `acerto`, forma débito), fora de Entrou,
+  Saiu e das categorias, mas dentro do saldo e dos meses seguintes. Sem mexer no valor mostrado, não há acerto. O app
+  só tem lançamentos desde novembro de 2026: o primeiro acerto é o ponto de partida.
+- **Extrato de Débito:** no topo, "Na conta agora" (ou "Na conta no fim de novembro" num mês passado); o acerto
+  aparece no dia em que foi feito e tocar nele abre para apagar; o primeiro dia do mês mostra "Veio de novembro",
+  só como referência (não é lançamento).
+- Os widgets (`/api/resumo`) usam o mesmo saldo acumulado.
 
 ## Cartão e fatura
 
